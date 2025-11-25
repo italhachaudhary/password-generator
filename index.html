@@ -1,0 +1,340 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SecureGen - Free Password Generator</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&family=JetBrains+Mono:wght@400;700&display=swap');
+
+        body {
+            font-family: 'Inter', sans-serif;
+            background: linear-gradient(135deg, #f5f7fa 0%, #c3cfe2 100%);
+            min-height: 100vh;
+        }
+
+        .password-display {
+            font-family: 'JetBrains Mono', monospace;
+        }
+
+        /* Custom Range Slider Styling */
+        input[type=range] {
+            -webkit-appearance: none;
+            width: 100%;
+            background: transparent;
+        }
+
+        input[type=range]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            height: 20px;
+            width: 20px;
+            border-radius: 50%;
+            background: #4f46e5; /* indigo-600 */
+            cursor: pointer;
+            margin-top: -8px;
+            box-shadow: 0 2px 6px rgba(0,0,0,0.2);
+            transition: transform 0.1s;
+        }
+
+        input[type=range]::-webkit-slider-thumb:hover {
+            transform: scale(1.1);
+        }
+
+        input[type=range]::-webkit-slider-runnable-track {
+            width: 100%;
+            height: 4px;
+            cursor: pointer;
+            background: #e0e7ff; /* indigo-100 */
+            border-radius: 2px;
+        }
+        
+        /* Firefox styles */
+        input[type=range]::-moz-range-thumb {
+            height: 20px;
+            width: 20px;
+            border: none;
+            border-radius: 50%;
+            background: #4f46e5;
+            cursor: pointer;
+            box-shadow: 0 2px 6px rgba(0,0,0,0.2);
+        }
+
+        input[type=range]::-moz-range-track {
+            width: 100%;
+            height: 4px;
+            cursor: pointer;
+            background: #e0e7ff;
+            border-radius: 2px;
+        }
+
+        .animate-pop {
+            animation: pop 0.2s ease-out;
+        }
+
+        @keyframes pop {
+            0% { transform: scale(1); }
+            50% { transform: scale(1.05); }
+            100% { transform: scale(1); }
+        }
+
+        /* Toast Notification */
+        #toast {
+            visibility: hidden;
+            min-width: 250px; 
+            background-color: #333;
+            color: #fff;
+            text-align: center; 
+            border-radius: 8px; 
+            padding: 16px; 
+            position: fixed; 
+            z-index: 1; 
+            left: 50%; 
+            bottom: 30px; 
+            transform: translateX(-50%);
+            opacity: 0;
+            transition: opacity 0.3s, bottom 0.3s;
+        }
+
+        #toast.show {
+            visibility: visible;
+            opacity: 1;
+            bottom: 50px;
+        }
+    </style>
+</head>
+<body class="flex flex-col items-center justify-center p-4">
+
+    <div class="w-full max-w-md bg-white rounded-2xl shadow-2xl overflow-hidden">
+        
+        <!-- Header -->
+        <div class="bg-indigo-600 p-6 text-center">
+            <h1 class="text-2xl font-bold text-white"><i class="fas fa-shield-alt mr-2"></i>SecureGen</h1>
+            <p class="text-indigo-200 text-sm mt-1">Free Strong Password Generator</p>
+        </div>
+
+        <div class="p-6 space-y-6">
+            
+            <!-- Display Area -->
+            <div class="relative group">
+                <div class="bg-gray-100 rounded-xl p-4 border-2 border-gray-200 flex items-center justify-between transition-colors focus-within:border-indigo-500 hover:border-indigo-300">
+                    <input type="text" id="passwordOutput" readonly 
+                        class="password-display bg-transparent w-full text-xl text-gray-800 outline-none tracking-wider font-bold"
+                        placeholder="Generate Password" value="">
+                    
+                    <button onclick="copyToClipboard()" class="ml-3 text-gray-400 hover:text-indigo-600 transition-colors p-2 rounded-lg hover:bg-gray-200" title="Copy to Clipboard">
+                        <i class="far fa-copy text-xl"></i>
+                    </button>
+                </div>
+                <div id="strength-indicator" class="h-1 w-full mt-2 rounded-full bg-gray-200 overflow-hidden">
+                    <div id="strength-bar" class="h-full w-0 transition-all duration-500 ease-out bg-red-500"></div>
+                </div>
+                <p id="strength-text" class="text-xs text-right mt-1 text-gray-400 font-semibold">Ready</p>
+            </div>
+
+            <!-- Controls -->
+            <div class="space-y-4">
+                
+                <!-- Length Selector Slider -->
+                <div>
+                    <div class="flex justify-between items-center mb-3">
+                        <label class="text-sm font-semibold text-gray-700">Password Length</label>
+                        <span id="lengthValue" class="text-indigo-600 font-bold text-xl bg-indigo-50 px-3 py-1 rounded-lg">12</span>
+                    </div>
+                    <div class="px-1">
+                        <input type="range" id="lengthSlider" min="6" max="32" value="12" class="w-full">
+                        <div class="flex justify-between text-xs text-gray-400 mt-2 font-medium">
+                            <span>6</span>
+                            <span>32</span>
+                        </div>
+                    </div>
+                </div>
+
+                <hr class="border-gray-100">
+
+                <!-- Settings -->
+                <div>
+                    <label class="flex items-center justify-between p-3 rounded-lg border border-gray-200 cursor-pointer hover:bg-gray-50 transition-colors">
+                        <span class="flex items-center text-gray-700 font-medium">
+                            <div class="bg-orange-100 text-orange-600 p-2 rounded-md mr-3">
+                                <i class="fas fa-hashtag"></i>
+                            </div>
+                            Include Special Characters (@, -, /)
+                        </span>
+                        <div class="relative inline-block w-12 mr-2 align-middle select-none transition duration-200 ease-in">
+                            <input type="checkbox" id="includeSpecial" class="toggle-checkbox absolute block w-6 h-6 rounded-full bg-white border-4 appearance-none cursor-pointer translate-x-0 transition-transform duration-200 ease-in-out border-gray-300 left-0 top-0"/>
+                            <label for="includeSpecial" class="toggle-label block overflow-hidden h-6 rounded-full bg-gray-300 cursor-pointer transition-colors duration-200 ease-in-out"></label>
+                        </div>
+                    </label>
+                    <p class="text-xs text-gray-500 mt-2 px-1">
+                        <i class="fas fa-check-circle text-green-500 mr-1"></i> Uppercase, Lowercase & Numbers are always included.
+                    </p>
+                </div>
+            </div>
+
+            <!-- Generate Button -->
+            <button onclick="generatePassword()" id="generateBtn" class="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-4 rounded-xl shadow-lg transform active:scale-95 transition-all duration-200 flex items-center justify-center text-lg">
+                <i class="fas fa-magic mr-2"></i> Generate Password
+            </button>
+
+        </div>
+    </div>
+
+    <!-- Footer -->
+    <footer class="mt-8 text-center">
+        <p class="text-gray-600 text-sm font-medium">Created by <span class="text-indigo-800 font-bold">Talha</span></p>
+        <a href="https://github.com/italhachaudhary" target="_blank" class="flex items-center justify-center gap-2 mt-2 text-gray-600 hover:text-indigo-700 transition-colors text-sm">
+            <i class="fab fa-github text-lg"></i>
+            <span>github.com/italhachaudhary</span>
+        </a>
+    </footer>
+
+    <!-- Toast Notification -->
+    <div id="toast"><i class="fas fa-check mr-2"></i>Password copied to clipboard!</div>
+
+    <script>
+        // Configuration
+        let currentLength = 12;
+        const keys = {
+            upper: "ABCDEFGHIJKLMNOPQRSTUVWXYZ",
+            lower: "abcdefghijklmnopqrstuvwxyz",
+            number: "0123456789",
+            special: "@-/!#$%&*"
+        };
+
+        // Initialize
+        document.addEventListener('DOMContentLoaded', () => {
+            // Setup Toggle Switch Styling logic
+            const checkbox = document.getElementById('includeSpecial');
+            const toggleLabel = document.querySelector('.toggle-label');
+            const toggleCheckbox = document.querySelector('.toggle-checkbox');
+
+            checkbox.addEventListener('change', function() {
+                if(this.checked) {
+                    toggleLabel.classList.remove('bg-gray-300');
+                    toggleLabel.classList.add('bg-green-400');
+                    toggleCheckbox.classList.add('translate-x-6');
+                    toggleCheckbox.classList.remove('border-gray-300');
+                    toggleCheckbox.classList.add('border-green-400');
+                } else {
+                    toggleLabel.classList.add('bg-gray-300');
+                    toggleLabel.classList.remove('bg-green-400');
+                    toggleCheckbox.classList.remove('translate-x-6');
+                    toggleCheckbox.classList.add('border-gray-300');
+                    toggleCheckbox.classList.remove('border-green-400');
+                }
+            });
+
+            // Slider Logic
+            const slider = document.getElementById('lengthSlider');
+            const lengthDisplay = document.getElementById('lengthValue');
+
+            slider.addEventListener('input', function() {
+                currentLength = parseInt(this.value);
+                lengthDisplay.textContent = currentLength;
+                updateStrengthMeter(document.getElementById('passwordOutput').value || ""); // Update meter potentially if logic changes, though mainly we need to regen
+                generatePassword(); // Live update password on slide
+            });
+
+            generatePassword(); // Generate one on load
+        });
+
+        function generatePassword() {
+            const useSpecial = document.getElementById('includeSpecial').checked;
+            const output = document.getElementById('passwordOutput');
+            const generateBtn = document.getElementById('generateBtn');
+
+            // Animation effect on button
+            generateBtn.classList.add('animate-pop');
+            setTimeout(() => generateBtn.classList.remove('animate-pop'), 200);
+
+            // Logic to ensure requirements
+            let generated = "";
+            let allowedChars = keys.upper + keys.lower + keys.number;
+            
+            // 1. Mandatory characters (ensure at least one of each required type)
+            generated += keys.upper[Math.floor(Math.random() * keys.upper.length)];
+            generated += keys.lower[Math.floor(Math.random() * keys.lower.length)];
+            generated += keys.number[Math.floor(Math.random() * keys.number.length)];
+
+            if (useSpecial) {
+                generated += keys.special[Math.floor(Math.random() * keys.special.length)];
+                allowedChars += keys.special;
+            }
+
+            // 2. Fill the rest
+            const remainingLength = currentLength - generated.length;
+            
+            if (remainingLength < 0) {
+                 // Handle edge case if slider is dragged below mandatory requirement (unlikely with min=6 but good for safety)
+                 generated = generated.substring(0, currentLength);
+            } else {
+                for (let i = 0; i < remainingLength; i++) {
+                    generated += allowedChars[Math.floor(Math.random() * allowedChars.length)];
+                }
+            }
+
+            // 3. Shuffle the password so mandatory chars aren't always at the start
+            generated = generated.split('').sort(() => 0.5 - Math.random()).join('');
+
+            // Output
+            output.value = generated;
+            updateStrengthMeter(generated);
+        }
+
+        function updateStrengthMeter(password) {
+            const bar = document.getElementById('strength-bar');
+            const text = document.getElementById('strength-text');
+            
+            // Simple heuristic for visual feedback
+            let score = 0;
+            if (password.length >= 8) score += 20;
+            if (password.length >= 12) score += 20;
+            if (password.length >= 16) score += 10;
+            if (/[A-Z]/.test(password)) score += 10;
+            if (/[0-9]/.test(password)) score += 10;
+            if (/[^A-Za-z0-9]/.test(password)) score += 30;
+
+            if (score > 100) score = 100;
+
+            bar.style.width = score + '%';
+
+            if (score < 40) {
+                bar.className = "h-full transition-all duration-500 ease-out bg-red-500";
+                text.innerText = "Weak";
+                text.className = "text-xs text-right mt-1 text-red-500 font-bold";
+            } else if (score < 80) {
+                bar.className = "h-full transition-all duration-500 ease-out bg-yellow-500";
+                text.innerText = "Medium";
+                text.className = "text-xs text-right mt-1 text-yellow-600 font-bold";
+            } else {
+                bar.className = "h-full transition-all duration-500 ease-out bg-green-500";
+                text.innerText = "Strong";
+                text.className = "text-xs text-right mt-1 text-green-600 font-bold";
+            }
+        }
+
+        function copyToClipboard() {
+            const copyText = document.getElementById("passwordOutput");
+            
+            // Select the text field
+            copyText.select();
+            copyText.setSelectionRange(0, 99999); // For mobile devices
+
+            // Copy the text inside the text field
+            document.execCommand('copy');
+            
+            // Show toast
+            showToast();
+        }
+
+        function showToast() {
+            const toast = document.getElementById("toast");
+            toast.className = "show";
+            setTimeout(function(){ toast.className = toast.className.replace("show", ""); }, 3000);
+        }
+
+    </script>
+</body>
+</html>
